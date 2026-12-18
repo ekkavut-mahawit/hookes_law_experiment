@@ -60,7 +60,7 @@ td input{width:100%;min-width:75px;text-align:center}
     <div class="controls">
       <div class="controlGroup">
         <label for="mass">มวลที่แขวน (kg)</label>
-        <input type="number" id="mass" value="0.20" min="0.05" max="0.60" step="0.05">
+        <input type="number" id="mass" value="0.20" min="0.05" max="5.00" step="0.05">
       </div>
       <button onclick="startExperiment()">▶ แขวนมวล / เริ่มทดลอง</button>
       <button class="reset" onclick="resetExperiment()">↻ รีเซ็ต</button>
@@ -159,7 +159,7 @@ function resetSceneZoom(){
 }
 sceneZoom.addEventListener("input",()=>setSceneZoom(sceneZoom.value));
 const g=9.8;
-const springK=30; // ค่าจำลองภายในโปรแกรม ไม่แสดงให้นักเรียนเห็น
+const springK=350; // ค่าจำลองภายในโปรแกรม ไม่แสดงให้นักเรียนเห็น
 const naturalEndY=230, pixelsPerCm=10, initialRulerX=720;
 let mass=0.20, force=mass*g, loaded=false, rulerX=initialRulerX, rulerY=naturalEndY, rulerDragging=false, rulerDragOffsetX=0, rulerDragOffsetY=0;
 let graphData=[],triangle={x1:0,y1:0,x2:0,y2:0,active:false},triangleDragging=null;
@@ -171,7 +171,8 @@ for(let i=1;i<=6;i++){
 }
 function setStatus(t,type=""){statusEl.textContent=t;statusEl.className="status "+type}
 function updateValues(){
- mass=Math.min(.6,Math.max(.05,parseFloat(massInput.value)||.2));
+ mass=Math.min(5,Math.max(.05,parseFloat(massInput.value)||.2));
+ massInput.value=mass.toFixed(2);
  force=mass*g;
  document.getElementById("massValue").textContent=mass.toFixed(2)+" kg";
  document.getElementById("forceValue").textContent=force.toFixed(2)+" N";
