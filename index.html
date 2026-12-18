@@ -188,7 +188,7 @@ massInput.addEventListener("change",()=>{updateValues();if(loaded)drawScene()});
 function getPos(e,el){const r=el.getBoundingClientRect();return{x:(e.clientX-r.left)*el.width/r.width,y:(e.clientY-r.top)*el.height/r.height}}
 function springEnd(){
  // ตำแหน่งปลายสปริงปัดให้ตรงกับความละเอียดไม้บรรทัด 1 mm (2 px)
- const rawEnd=naturalEndY+(loaded?(force/springK)*100:0);
+ const rawEnd=naturalEndY+(loaded?(force/springK)*2000:0);
  return Math.round(rawEnd/2)*2;
 }
 function drawRuler(){
