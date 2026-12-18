@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การทดลองกฎของฮุก</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,sans-serif;background:#eef3f8;color:#263238}
+.container{max-width:1200px;margin:20px auto;padding:20px}
+h1{text-align:center;margin:18px 0 20px;color:#263238}
+.panel,.schoolHeader{background:#fff;border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 4px 15px rgba(0,0,0,.08)}
+.schoolHeader{padding:15px 25px;display:flex;align-items:center;justify-content:center;gap:20px}
+.schoolLogo{width:85px;height:85px;object-fit:contain}
+.schoolInfo{text-align:left}.schoolName{font-size:28px;font-weight:bold;margin-bottom:5px}.teacherName{font-size:19px;color:#546e7a}
+.controls{display:flex;flex-wrap:wrap;gap:15px;align-items:end}
+.controlGroup{display:flex;flex-direction:column;gap:6px}.controlGroup label{font-weight:bold}
+select,input{font-size:17px;padding:9px 12px;border:1px solid #b0bec5;border-radius:8px}
+button{padding:10px 18px;font-size:17px;border:0;border-radius:8px;cursor:pointer;background:#1976d2;color:#fff}
+button:hover{background:#1565c0}button.reset{background:#607d8b}button.graphButton{background:#2e7d32}
+canvas{width:100%;max-width:1000px;height:auto;display:block;margin:10px auto;border:1px solid #cfd8dc;border-radius:10px;background:#fff;touch-action:none}
+.sceneZoomControls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:0 0 12px;padding:12px;background:#f5f8fb;border-radius:10px}
+.sceneZoomControls label{font-weight:bold}
+.sceneZoomControls input[type=range]{width:min(320px,55vw);padding:0}
+.sceneZoomValue{min-width:55px;font-weight:bold;color:#1565c0;text-align:center}
+.sceneViewport{width:100%;max-height:72vh;overflow:auto;border:1px solid #d7e0e5;border-radius:10px;background:#f8fafc}
+.sceneViewport canvas{max-width:none;margin:0 auto}
+
+.status{text-align:center;padding:12px;border-radius:8px;font-size:18px;font-weight:bold;margin-top:10px;background:#e3f2fd;color:#1565c0}
+.status.warning{background:#fff3cd;color:#856404}.status.moving{background:#e8f5e9;color:#2e7d32}
+.dataGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.dataBox{background:#f5f7f9;border-radius:10px;padding:15px;text-align:center;border:1px solid #e0e0e0}
+.dataTitle{font-size:15px;color:#607d8b;margin-bottom:5px}.dataValue{font-size:23px;font-weight:bold}
+.instructions{background:#f8fafc;border-left:5px solid #1976d2;padding:15px;line-height:1.8}
+.formula{background:#fff8e1;border-left:5px solid #ffb300;padding:15px;font-size:18px;line-height:1.8}
+.note{background:#fce4ec;border-left:5px solid #e91e63;padding:15px;line-height:1.8}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #cfd8dc;padding:10px;text-align:center}th{background:#eceff1}
+td input{width:100%;min-width:75px;text-align:center}
+.graphInfo,.slopeGuide{background:#f1f8e9;border-left:5px solid #689f38;padding:15px;margin-top:15px;line-height:1.8}
+.slopeGuide{background:#fff8e1;border-color:#ffb300}
+@media(max-width:800px){.dataGrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.schoolHeader{flex-direction:column;text-align:center}.schoolInfo{text-align:center}.schoolName{font-size:22px}.teacherName{font-size:17px}.controls{flex-direction:column;align-items:stretch}.controls button{width:100%}}
+@media(max-width:500px){.dataGrid{grid-template-columns:1fr}.container{padding:10px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="schoolHeader">
+    <img src="https://ekkavut-mahawit.github.io/smic-model/logo.png" alt="โลโก้โรงเรียน" class="schoolLogo">
+    <div class="schoolInfo">
+      <div class="schoolName">โรงเรียนมหาชนะชัยวิทยาคม</div>
+      <div class="teacherName">👨‍🏫 ครูผู้สอน: นายเอกวัฒน์ ทาศรีภู</div>
+    </div>
+  </div>
+
+  <h1>🧪 การทดลองกฎของฮุก (Hooke’s Law)</h1>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="controlGroup">
+        <label for="mass">มวลที่แขวน (kg)</label>
+        <input type="number" id="mass" value="0.20" min="0.05" max="0.60" step="0.05">
+      </div>
+      <button onclick="startExperiment()">▶ แขวนมวล / เริ่มทดลอง</button>
+      <button class="reset" onclick="resetExperiment()">↻ รีเซ็ต</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sceneZoomControls">
+      <label for="sceneZoom">🔍 ขยายภาพสำหรับวัดระยะ</label>
+      <input type="range" id="sceneZoom" min="100" max="200" step="10" value="100">
+      <span class="sceneZoomValue" id="sceneZoomValue">100%</span>
+      <button type="button" class="reset" onclick="resetSceneZoom()">คืนค่าขนาดปกติ</button>
+    </div>
+    <div class="sceneViewport" id="sceneViewport">
+      <canvas id="canvas" width="1000" height="600"></canvas>
+    </div>
+    <div id="status" class="status">กำหนดมวล แล้วกด “แขวนมวล / เริ่มทดลอง” จากนั้นลากไม้บรรทัดมาวัดระยะยืด</div>
+    <p style="text-align:center;color:#546e7a;margin-bottom:0">วิธีใช้ไม้บรรทัด: ลากไม้บรรทัดขึ้น–ลง ให้ขีด 0 cm ตรงกับปลายสปริงขณะยังไม่แขวนมวล แล้วอ่านตำแหน่งปลายสปริงเมื่อแขวนมวล</p>
+  </div>
+
+  <div class="panel">
+    <div class="dataGrid">
+      <div class="dataBox"><div class="dataTitle">มวล m</div><div class="dataValue" id="massValue">0.20 kg</div></div>
+      <div class="dataBox"><div class="dataTitle">น้ำหนัก F = mg</div><div class="dataValue" id="forceValue">1.96 N</div></div>
+      <div class="dataBox"><div class="dataTitle">ความยาวปกติ L₀</div><div class="dataValue">15.0 cm</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="instructions">
+      <strong>วิธีทดลอง</strong>
+      <ol>
+        <li>สังเกตตำแหน่งปลายสปริงก่อนแขวนมวล ซึ่งเป็นความยาวปกติ L₀</li>
+        <li>เลือกมวล แล้วกด “แขวนมวล / เริ่มทดลอง”</li>
+        <li>ลากไม้บรรทัดในภาพขึ้น–ลง ให้ขีด 0 cm ตรงกับเส้นประสีน้ำเงิน ซึ่งเป็นตำแหน่งปลายสปริงขณะยังไม่แขวนมวล</li>
+        <li>อ่านค่าระยะยืดจากตำแหน่งปลายสปริงหลังแขวนมวล โดยอ่านจากสเกลไม้บรรทัดด้วยตนเอง</li>
+        <li>บันทึกมวล น้ำหนัก และระยะยืดที่วัดได้ลงในตาราง ทำซ้ำโดยเปลี่ยนมวลอย่างน้อย 5 ค่า</li>
+        <li>สร้างกราฟแรง F (แกน Y) กับระยะยืด x (แกน X) แล้วใช้ความชันของกราฟหาค่าคงตัวสปริง k</li>
+      </ol>
+    </div>
+    <div class="formula" style="margin-top:15px">
+      <strong>หลักการทดลอง</strong><br>
+      กฎของฮุก: <strong>F = kx</strong><br>
+      เมื่อ F คือแรงที่กระทำต่อสปริง (N), x คือระยะยืดจากความยาวปกติ (m) และ k คือค่าคงตัวสปริง (N/m)<br>
+      ความชันกราฟ F กับ x คือ <strong>k = ΔF / Δx</strong>
+    </div>
+    <div class="note" style="margin-top:15px">
+      ⚠️ โปรแกรมจะไม่แสดงระยะยืดที่แท้จริงและไม่แสดงค่า k นักเรียนต้องอ่านระยะจากไม้บรรทัดและบันทึกเอง จากนั้นหาค่า k ด้วยตนเองจากความชันของกราฟ
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="text-align:center">📋 ตารางบันทึกผลการทดลอง</h2>
+    <table>
+      <thead><tr><th>ครั้งที่</th><th>มวล m (kg)</th><th>แรง F = mg (N)</th><th>ระยะยืด x (cm) — นักเรียนวัดเอง</th></tr></thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <div style="margin-top:15px;text-align:center"><button class="graphButton" onclick="createGraph()">📈 สร้างกราฟ</button></div>
+  </div>
+
+  <div class="panel" id="graphPanel" style="display:none">
+    <h2 style="text-align:center">📈 กราฟแรง F กับระยะยืด x</h2>
+    <div style="text-align:center;font-size:18px;font-weight:bold">แกน X : ระยะยืด x (m) &nbsp;&nbsp; แกน Y : แรง F (N)</div>
+    <canvas id="graphCanvas" width="1000" height="650"></canvas>
+    <div class="graphInfo">
+      <strong>วิธีสร้างสามเหลี่ยมความชัน</strong><br>
+      1. ลากจุด A และ B บนเส้นแนวโน้มให้ห่างกันพอสมควร<br>
+      2. ใช้ด้านแนวนอนเป็น Δx และด้านแนวตั้งเป็น ΔF<br>
+      3. คำนวณความชันด้วยตนเองจาก <strong>k = ΔF / Δx</strong>
+    </div>
+    <div class="slopeGuide">
+      <strong>📐 ค่าจากสามเหลี่ยมที่นักเรียนเลือก</strong><br><br>
+      Δx = <strong id="deltaX">-</strong> m<br>
+      ΔF = <strong id="deltaF">-</strong> N<br><br>
+      นำค่าทั้งสองไปคำนวณ k ด้วยตนเอง (โปรแกรมไม่คำนวณหรือแสดงค่า k)
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById("canvas"),ctx=canvas.getContext("2d");
+const graphCanvas=document.getElementById("graphCanvas"),gctx=graphCanvas.getContext("2d");
+const massInput=document.getElementById("mass"),statusEl=document.getElementById("status");
+const sceneZoom=document.getElementById("sceneZoom");
+const sceneZoomValue=document.getElementById("sceneZoomValue");
+const sceneViewport=document.getElementById("sceneViewport");
+function setSceneZoom(value){
+ const zoom=Math.max(100,Math.min(200,Number(value)||100));
+ canvas.style.width=zoom+"%";
+ sceneZoom.value=zoom;
+ sceneZoomValue.textContent=zoom+"%";
+}
+function resetSceneZoom(){
+ setSceneZoom(100);
+ sceneViewport.scrollTo({top:0,left:0,behavior:"smooth"});
+}
+sceneZoom.addEventListener("input",()=>setSceneZoom(sceneZoom.value));
+const g=9.8;
+const springK=30; // ค่าจำลองภายในโปรแกรม ไม่แสดงให้นักเรียนเห็น
+const naturalEndY=230, pixelsPerCm=10, initialRulerX=720;
+let mass=0.20, force=mass*g, loaded=false, rulerX=initialRulerX, rulerY=naturalEndY, rulerDragging=false, rulerDragOffsetX=0, rulerDragOffsetY=0;
+let graphData=[],triangle={x1:0,y1:0,x2:0,y2:0,active:false},triangleDragging=null;
+const margin={left:95,right:50,top:50,bottom:85};
+let plotW=0,plotH=0;
+const rows=document.getElementById("resultsBody");
+for(let i=1;i<=6;i++){
+  rows.insertAdjacentHTML("beforeend",`<tr><td>${i}</td><td><input class="mInput" type="number" step="0.01" min="0"></td><td><input class="fInput" type="number" step="0.01" min="0"></td><td><input class="xInput" type="number" step="0.1" min="0" placeholder="อ่านจากไม้บรรทัด"></td></tr>`);
+}
+function setStatus(t,type=""){statusEl.textContent=t;statusEl.className="status "+type}
+function updateValues(){
+ mass=Math.min(.6,Math.max(.05,parseFloat(massInput.value)||.2));
+ force=mass*g;
+ document.getElementById("massValue").textContent=mass.toFixed(2)+" kg";
+ document.getElementById("forceValue").textContent=force.toFixed(2)+" N";
+}
+function startExperiment(){
+ updateValues(); loaded=true; drawScene();
+ setStatus("แขวนมวลแล้ว — จัดตำแหน่งไม้บรรทัดและอ่านระยะยืดด้วยตนเอง","moving");
+ const empty=[...rows.querySelectorAll("tr")].find(r=>!r.querySelector(".mInput").value&&!r.querySelector(".fInput").value&&!r.querySelector(".xInput").value);
+ if(empty){empty.querySelector(".mInput").value=mass.toFixed(2);empty.querySelector(".fInput").value=force.toFixed(2)}
+}
+function resetExperiment(){loaded=false;massInput.value="0.20";updateValues();rulerX=initialRulerX;rulerY=naturalEndY;drawScene();setStatus("รีเซ็ตแล้ว — กำหนดมวลและเริ่มการทดลอง")}
+massInput.addEventListener("change",()=>{updateValues();if(loaded)drawScene()});
+function getPos(e,el){const r=el.getBoundingClientRect();return{x:(e.clientX-r.left)*el.width/r.width,y:(e.clientY-r.top)*el.height/r.height}}
+function springEnd(){
+ // ตำแหน่งปลายสปริงปัดให้ตรงกับความละเอียดไม้บรรทัด 1 mm (2 px)
+ const rawEnd=naturalEndY+(loaded?(force/springK)*100:0);
+ return Math.round(rawEnd/2)*2;
+}
+function drawRuler(){
+ // ไม้บรรทัดยาว 15 cm: 1 cm = 20 px และขีดย่อยทุก 1 mm
+ const x=rulerX,y=rulerY,w=95,h=300,pxPerCm=20;
+ ctx.fillStyle="#fff8e1";ctx.fillRect(x,y,w,h);ctx.strokeStyle="#8d6e63";ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+ ctx.fillStyle="#5d4037";ctx.font="bold 15px Segoe UI";ctx.textAlign="center";ctx.fillText("ไม้บรรทัด",x+w/2,y-12);
+ for(let mm=0;mm<=150;mm++){
+  const yy=y+mm*(pxPerCm/10);
+  const len=mm%10===0?38:(mm%5===0?27:15);
+  ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+len,yy);ctx.strokeStyle="#5d4037";ctx.lineWidth=mm%10===0?1.5:1;ctx.stroke();
+  if(mm%10===0){ctx.font="12px Segoe UI";ctx.textAlign="left";ctx.fillText(String(mm/10),x+43,yy+4)}
+ }
+ ctx.fillStyle="#5d4037";ctx.font="bold 12px Segoe UI";ctx.textAlign="left";ctx.fillText("หน่วย: cm",x+4,y+h-7);
+ ctx.fillStyle="#1565c0";ctx.font="bold 14px Segoe UI";ctx.textAlign="left";ctx.fillText("ลากไม้บรรทัดได้ทุกทิศทาง ↔ ↕",x-3,y+h+22);
+}
+function drawSpring(x,y1,y2){
+ const coils=18,amp=23,step=(y2-y1)/coils;
+ ctx.beginPath();ctx.moveTo(x,y1);
+ for(let i=1;i<coils;i++)ctx.lineTo(x+(i%2?amp:-amp),y1+i*step);
+ ctx.lineTo(x,y2);ctx.strokeStyle="#455a64";ctx.lineWidth=5;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x-55,y1);ctx.lineTo(x+55,y1);ctx.strokeStyle="#263238";ctx.lineWidth=8;ctx.stroke();
+}
+function drawScene(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ // support frame
+ ctx.fillStyle="#607d8b";ctx.fillRect(260,65,390,18);ctx.fillRect(270,65,16,470);
+ ctx.fillStyle="#90a4ae";ctx.fillRect(250,535,420,18);
+ ctx.fillStyle="#455a64";ctx.font="bold 20px Segoe UI";ctx.textAlign="left";ctx.fillText("จุดยึดสปริง",300,48);
+ const end=springEnd();drawSpring(455,83,end);
+
+ // เส้นประบอกตำแหน่งปลายสปริงก่อนและหลังแขวนมวล
+ ctx.save();
+ ctx.setLineDash([2,2]);
+ ctx.lineWidth=1.5;
+
+ // ตำแหน่งปลายสปริงเดิม (ความยาวปกติ L0)
+ ctx.strokeStyle="#1976d2";
+ ctx.beginPath();
+ ctx.moveTo(300,naturalEndY);
+ ctx.lineTo(690,naturalEndY);
+ ctx.stroke();
+
+ // ตำแหน่งปลายสปริงเมื่อแขวนมวล (ความยาว L)
+ if(loaded){
+  ctx.strokeStyle="#e53935";
+  ctx.beginPath();
+  ctx.moveTo(300,end);
+  ctx.lineTo(690,end);
+  ctx.stroke();
+
+  // แนวแสดงช่วงที่สปริงยืดออก โดยไม่แสดงค่าตัวเลข
+  ctx.setLineDash([2,2]);
+  ctx.strokeStyle="#ef6c00";
+  ctx.beginPath();
+  ctx.moveTo(675,naturalEndY);
+  ctx.lineTo(675,end);
+  ctx.stroke();
+ }
+ ctx.restore();
+
+ ctx.font="bold 15px Segoe UI";
+ ctx.textAlign="left";
+ ctx.fillStyle="#1565c0";
+ ctx.fillText("เส้นประสีน้ำเงิน: ตำแหน่งปลายสปริงเดิม (L₀)",35,naturalEndY-12);
+
+ if(loaded){
+  ctx.fillStyle="#c62828";
+  ctx.fillText("เส้นประสีแดง: ตำแหน่งปลายสปริงเมื่อแขวนมวล (L)",35,end+22);
+  ctx.fillStyle="#ef6c00";
+  ctx.font="bold 14px Segoe UI";
+  ctx.fillText("ช่วงระยะยืด",685,(naturalEndY+end)/2);
+ }
+
+ if(loaded){
+  ctx.fillStyle="#546e7a";ctx.fillRect(410,end,90,58);ctx.strokeStyle="#263238";ctx.lineWidth=3;ctx.strokeRect(410,end,90,58);
+  ctx.fillStyle="#fff";ctx.font="bold 18px Segoe UI";ctx.textAlign="center";ctx.fillText(mass.toFixed(2)+" kg",455,end+35);
+  ctx.fillStyle="#b71c1c";ctx.font="bold 17px Segoe UI";ctx.textAlign="left";ctx.fillText("F = mg = "+force.toFixed(2)+" N",520,end+28);
+  ctx.beginPath();ctx.moveTo(455,end+58);ctx.lineTo(455,end+105);ctx.strokeStyle="#d32f2f";ctx.lineWidth=4;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(445,end+93);ctx.lineTo(455,end+105);ctx.lineTo(465,end+93);ctx.stroke();
+ }
+ drawRuler();
+ ctx.fillStyle="#263238";ctx.font="16px Segoe UI";ctx.textAlign="left";ctx.fillText("เส้นประแสดงตำแหน่งละเอียดระดับ 1 mm ให้ตรงกับขีดย่อยบนไม้บรรทัด",35,570);
+ ctx.fillStyle="#2e7d32";ctx.font="bold 16px Segoe UI";ctx.fillText("ลากไม้บรรทัดให้ขีด 0 cm ตรงกับเส้นประสีน้ำเงิน แล้วอ่านค่าที่เส้นประสีแดง (หน่วย cm)",35,595);
+}
+canvas.addEventListener("pointerdown",e=>{
+ const p=getPos(e,canvas);
+ if(p.x>=rulerX-12&&p.x<=rulerX+110&&p.y>=rulerY-12&&p.y<=rulerY+320){
+  rulerDragging=true;
+  rulerDragOffsetX=p.x-rulerX;
+  rulerDragOffsetY=p.y-rulerY;
+  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+ }
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!rulerDragging)return;
+ const p=getPos(e,canvas);
+ // จำกัดไม่ให้ไม้บรรทัดหลุดออกนอกพื้นที่วาด
+ rulerX=Math.max(5,Math.min(canvas.width-100,p.x-rulerDragOffsetX));
+ rulerY=Math.max(70,Math.min(canvas.height-310,p.y-rulerDragOffsetY));
+ drawScene();
+});
+canvas.addEventListener("pointerup",()=>rulerDragging=false);
+canvas.addEventListener("pointercancel",()=>rulerDragging=false);
+function readData(){
+ return [...rows.querySelectorAll("tr")].map(r=>{
+  const x=parseFloat(r.querySelector(".xInput").value)/100;
+  const f=parseFloat(r.querySelector(".fInput").value);
+  return {x,f};
+ }).filter(p=>Number.isFinite(p.x)&&p.x>0&&Number.isFinite(p.f)&&p.f>0);
+}
+function createGraph(){
+ graphData=readData();
+ if(graphData.length<2){alert("กรุณาบันทึกข้อมูลแรงและระยะยืดที่วัดได้อย่างน้อย 2 ครั้ง");return}
+ document.getElementById("graphPanel").style.display="block";
+ graphCanvas.style.display="block";drawGraph();createTriangle();drawGraph();
+}
+function limits(){
+ const maxX=Math.max(...graphData.map(p=>p.x))*1.2;
+ const maxF=Math.max(...graphData.map(p=>p.f))*1.2;
+ return {maxX:maxX||.1,maxF:maxF||1};
+}
+function toPixel(x,f){const l=limits();return{x:margin.left+x/l.maxX*plotW,y:margin.top+plotH-f/l.maxF*plotH}}
+function toData(x,y){const l=limits();return{x:(x-margin.left)/plotW*l.maxX,f:(margin.top+plotH-y)/plotH*l.maxF}}
+function regression(){
+ const n=graphData.length,sx=graphData.reduce((a,p)=>a+p.x,0),sy=graphData.reduce((a,p)=>a+p.f,0);
+ const sxy=graphData.reduce((a,p)=>a+p.x*p.f,0),sxx=graphData.reduce((a,p)=>a+p.x*p.x,0);
+ const den=n*sxx-sx*sx;const slope=Math.abs(den)>1e-12?(n*sxy-sx*sy)/den:0;
+ return {slope,intercept:(sy-slope*sx)/n};
+}
+function drawGraph(){
+ plotW=graphCanvas.width-margin.left-margin.right;plotH=graphCanvas.height-margin.top-margin.bottom;
+ gctx.clearRect(0,0,graphCanvas.width,graphCanvas.height);const l=limits();
+ gctx.fillStyle="#fff";gctx.fillRect(0,0,graphCanvas.width,graphCanvas.height);
+ gctx.strokeStyle="#e0e0e0";gctx.lineWidth=1;gctx.font="14px Segoe UI";gctx.fillStyle="#263238";
+ for(let i=0;i<=10;i++){
+  const x=margin.left+i*plotW/10,y=margin.top+plotH-i*plotH/10;
+  gctx.beginPath();gctx.moveTo(x,margin.top);gctx.lineTo(x,margin.top+plotH);gctx.stroke();
+  gctx.beginPath();gctx.moveTo(margin.left,y);gctx.lineTo(margin.left+plotW,y);gctx.stroke();
+  gctx.textAlign="center";gctx.fillText((l.maxX*i/10).toFixed(3),x,margin.top+plotH+23);
+  gctx.textAlign="right";gctx.fillText((l.maxF*i/10).toFixed(2),margin.left-10,y+5);
+ }
+ gctx.strokeStyle="#263238";gctx.lineWidth=3;gctx.beginPath();gctx.moveTo(margin.left,margin.top);gctx.lineTo(margin.left,margin.top+plotH);gctx.lineTo(margin.left+plotW,margin.top+plotH);gctx.stroke();
+ gctx.font="bold 18px Segoe UI";gctx.textAlign="center";gctx.fillText("ระยะยืด x (m)",margin.left+plotW/2,graphCanvas.height-20);
+ gctx.save();gctx.translate(25,margin.top+plotH/2);gctx.rotate(-Math.PI/2);gctx.fillText("แรง F (N)",0,0);gctx.restore();
+ const reg=regression(),a=toPixel(0,reg.intercept),b=toPixel(l.maxX,reg.slope*l.maxX+reg.intercept);
+ gctx.beginPath();gctx.moveTo(a.x,a.y);gctx.lineTo(b.x,b.y);gctx.strokeStyle="#1976d2";gctx.lineWidth=3;gctx.setLineDash([8,6]);gctx.stroke();gctx.setLineDash([]);
+ graphData.forEach((p,i)=>{const q=toPixel(p.x,p.f);gctx.beginPath();gctx.arc(q.x,q.y,7,0,Math.PI*2);gctx.fillStyle="#d32f2f";gctx.fill();gctx.fillStyle="#263238";gctx.font="bold 14px Segoe UI";gctx.textAlign="left";gctx.fillText("ครั้งที่ "+(i+1),q.x+10,q.y-8)});
+ if(triangle.active)drawTriangle();
+}
+function createTriangle(){
+ const r=regression(),l=limits();const p1=toPixel(l.maxX*.2,r.slope*l.maxX*.2+r.intercept),p2=toPixel(l.maxX*.75,r.slope*l.maxX*.75+r.intercept);
+ triangle={x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y,active:true};updateTriangle();
+}
+function drawHandle(x,y,label){
+ gctx.beginPath();gctx.arc(x,y,13,0,Math.PI*2);gctx.fillStyle="#fff";gctx.fill();gctx.strokeStyle="#1565c0";gctx.lineWidth=4;gctx.stroke();gctx.fillStyle="#1565c0";gctx.font="bold 13px Segoe UI";gctx.textAlign="center";gctx.fillText(label,x,y+5);
+}
+function drawTriangle(){
+ const {x1,y1,x2,y2}=triangle,x3=x2,y3=y1,p1=toData(x1,y1),p2=toData(x2,y2);
+ gctx.lineWidth=5;gctx.strokeStyle="#ff9800";gctx.beginPath();gctx.moveTo(x1,y1);gctx.lineTo(x3,y3);gctx.stroke();
+ gctx.strokeStyle="#e65100";gctx.beginPath();gctx.moveTo(x3,y3);gctx.lineTo(x2,y2);gctx.stroke();
+ gctx.strokeStyle="#388e3c";gctx.beginPath();gctx.moveTo(x1,y1);gctx.lineTo(x2,y2);gctx.stroke();
+ drawHandle(x1,y1,"A");drawHandle(x2,y2,"B");
+ gctx.fillStyle="#e65100";gctx.font="bold 16px Segoe UI";gctx.textAlign="center";gctx.fillText("Δx",(x1+x2)/2,y1-13);
+ gctx.save();gctx.translate(x2+22,(y1+y2)/2);gctx.rotate(-Math.PI/2);gctx.fillText("ΔF",0,0);gctx.restore();
+}
+function updateTriangle(){
+ const a=toData(triangle.x1,triangle.y1),b=toData(triangle.x2,triangle.y2);
+ document.getElementById("deltaX").textContent=Math.abs(b.x-a.x).toFixed(4);
+ document.getElementById("deltaF").textContent=Math.abs(b.f-a.f).toFixed(3);
+}
+function pointerGraph(e){return getPos(e,graphCanvas)}
+graphCanvas.addEventListener("pointerdown",e=>{
+ if(!triangle.active)return;const p=pointerGraph(e);
+ const d=(x,y)=>Math.hypot(p.x-x,p.y-y);
+ if(d(triangle.x1,triangle.y1)<25)triangleDragging="a";
+ else if(d(triangle.x2,triangle.y2)<25)triangleDragging="b";
+ if(triangleDragging)graphCanvas.setPointerCapture(e.pointerId);
+});
+graphCanvas.addEventListener("pointermove",e=>{
+ if(!triangleDragging)return;const p=pointerGraph(e);
+ const x=Math.max(margin.left,Math.min(margin.left+plotW,p.x)),data=toData(x,p.y),r=regression();
+ const q=toPixel(data.x,r.slope*data.x+r.intercept);
+ if(triangleDragging==="a"){triangle.x1=q.x;triangle.y1=q.y}else{triangle.x2=q.x;triangle.y2=q.y}
+ updateTriangle();drawGraph();
+});
+graphCanvas.addEventListener("pointerup",()=>triangleDragging=null);
+graphCanvas.addEventListener("pointercancel",()=>triangleDragging=null);
+setSceneZoom(100);
+drawScene();updateValues();
+</script>
+</body>
+</html>
